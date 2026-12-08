@@ -57,6 +57,7 @@ See **[SETUP.md](./SETUP.md)** for full step-by-step instructions (for both **Li
     ├── instahyre_fetch.mjs   # Instahyre matching opportunities + full JD fetcher via CDP
     ├── auto_apply.mjs        # Multi-portal on-platform CDP auto-apply (Naukri, Instahyre, LinkedIn Easy Apply)
     ├── naukri_auto_apply.mjs # Naukri-only CDP auto-apply + applied_jobs.json tracker
+    ├── sync_applied.mjs      # Sync applied-job history from Naukri, Instahyre, and LinkedIn
     └── score_jobs.py         # Multi-mode job ranker & filter against profile.json
 ```
 

@@ -100,7 +100,14 @@ node ~/.gemini/config/skills/job-search/scripts/cdp_fetch.mjs \
   --out "/tmp/naukri_search.json"
 ```
 
-### Naukri Applied Jobs History (to filter out already-applied jobs)
+### Sync Applied Jobs History (Naukri, Instahyre, LinkedIn)
+Run `scripts/sync_applied.mjs` periodically (or before scoring) to sync all already-applied jobs from Naukri (`myapply/historypage`), Instahyre (`status=1` / `interest_facet=1`), and LinkedIn (`jobs-tracker`) into `~/.config/job-search/applied_jobs.json`:
+
+```bash
+node ~/.gemini/config/skills/job-search/scripts/sync_applied.mjs
+```
+
+### Naukri Applied Jobs History (raw JSON)
 ```bash
 node ~/.gemini/config/skills/job-search/scripts/cdp_fetch.mjs \
   --url "https://www.naukri.com/myapply/historypage" \

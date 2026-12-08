@@ -305,13 +305,14 @@ async function handleLinkedin(job, { sendCdp, evalInPage }) {
 
   const state = JSON.parse((await evalInPage(`(() => {
     const text = document.body?.innerText || "";
-    const easyBtn = document.querySelector("button.jobs-apply-button");
-    const btnText = easyBtn ? (easyBtn.innerText || "").trim() : "";
+    const btns = [...document.querySelectorAll("button, a")];
+    const easyBtn = btns.find(el => /easy apply/i.test((el.getAttribute("aria-label") || el.innerText || "").trim()));
+    const btnText = easyBtn ? (easyBtn.innerText || easyBtn.getAttribute("aria-label") || "").trim() : "";
     const isApplied = /\\bApplied\\b/i.test(text.slice(0, 1500)) && !easyBtn;
     const hasLogin = location.href.includes("/login") || location.href.includes("/authwall") || Boolean(document.querySelector("form.login__form"));
     const captcha = /security verification|let's do a quick security check|captcha/i.test(text);
     return JSON.stringify({
-      hasEasyBtn: Boolean(easyBtn) && /easy apply/i.test(btnText),
+      hasEasyBtn: Boolean(easyBtn),
       btnText,
       isApplied,
       hasLogin,
@@ -336,18 +337,18 @@ async function handleLinkedin(job, { sendCdp, evalInPage }) {
     return;
   }
 
-  await evalInPage(`document.querySelector("button.jobs-apply-button")?.click()`);
-  await sleep(2000);
+  await evalInPage(`[...document.querySelectorAll("button, a")].find(el => /easy apply/i.test((el.getAttribute("aria-label") || el.innerText || "").trim()))?.click()`);
+  await sleep(2500);
 
   let submitted = false;
   let manualReason = "multi_step_or_questions";
   for (let step = 0; step < 3; step++) {
     const stepState = JSON.parse((await evalInPage(`(() => {
-      const modal = document.querySelector(".jobs-easy-apply-modal");
+      const modal = document.querySelector(".jobs-easy-apply-modal, [role='dialog']");
       if (!modal) return JSON.stringify({ noModal: true });
       const emptyReq = [...modal.querySelectorAll("input[required], select[required], textarea[required]")]
         .filter(el => !el.value || !String(el.value).trim());
-      const errs = modal.querySelectorAll(".artdeco-inline-feedback--error");
+      const errs = modal.querySelectorAll(".artdeco-inline-feedback--error, [role='alert']");
       const btns = [...modal.querySelectorAll("button")];
       const submitBtn = btns.find(b => /submit application/i.test((b.innerText || "").trim()));
       const reviewBtn = btns.find(b => /review/i.test((b.innerText || "").trim()));
@@ -367,18 +368,18 @@ async function handleLinkedin(job, { sendCdp, evalInPage }) {
       break;
     }
     if (stepState.hasSubmit) {
-      await evalInPage(`[...document.querySelectorAll(".jobs-easy-apply-modal button")].find(b => /submit application/i.test((b.innerText || "").trim()))?.click()`);
+      await evalInPage(`[...document.querySelectorAll(".jobs-easy-apply-modal button, [role='dialog'] button")].find(b => /submit application/i.test((b.innerText || "").trim()))?.click()`);
       await sleep(2500);
       submitted = true;
       break;
     }
     if (stepState.hasReview) {
-      await evalInPage(`[...document.querySelectorAll(".jobs-easy-apply-modal button")].find(b => /review/i.test((b.innerText || "").trim()))?.click()`);
+      await evalInPage(`[...document.querySelectorAll(".jobs-easy-apply-modal button, [role='dialog'] button")].find(b => /review/i.test((b.innerText || "").trim()))?.click()`);
       await sleep(1500);
       continue;
     }
     if (stepState.hasNext) {
-      await evalInPage(`[...document.querySelectorAll(".jobs-easy-apply-modal button")].find(b => /next/i.test((b.innerText || "").trim()))?.click()`);
+      await evalInPage(`[...document.querySelectorAll(".jobs-easy-apply-modal button, [role='dialog'] button")].find(b => /next/i.test((b.innerText || "").trim()))?.click()`);
       await sleep(1500);
       continue;
     }
