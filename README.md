@@ -6,7 +6,7 @@ An agentic AI skill for **Antigravity**, **Claude Code**, **Codex**, and **OpenC
 
 - **Zero-bypass authenticated scraping**: Reuses a persistent visible Google Chrome session (`--remote-debugging-port=9222`) where you log in once manually. Never bypasses CAPTCHAs or login walls.
 - **Multi-portal support**:
-  - **Naukri**: Recommended jobs, keyword searches, and applied-jobs history exclusion.
+  - **Naukri**: Recommended jobs, keyword searches, applied-jobs history exclusion, and optional CDP auto-apply for internal one-click postings (`internal_direct`) with local tracking in `~/.config/job-search/applied_jobs.json`.
   - **LinkedIn**: Recommended and keyword searches with full `About the job` descriptions.
   - **Instahyre**: Matching opportunities with full JDs, exact experience ranges, function tags, and recruiter/agency detection.
   - **Infosys Careers**: SPA/Akamai-protected job search (`--disable-quic`).
@@ -54,6 +54,7 @@ See **[SETUP.md](./SETUP.md)** for full step-by-step instructions (for both **Li
     ├── cdp_fetch.mjs         # Generic CDP network interceptor (Naukri, Infosys)
     ├── linkedin_fetch.mjs    # LinkedIn job card + JD extractor via CDP
     ├── instahyre_fetch.mjs   # Instahyre matching opportunities + full JD fetcher via CDP
+    ├── naukri_auto_apply.mjs # Naukri internal-only CDP auto-apply + applied_jobs.json tracker
     └── score_jobs.py         # Multi-mode job ranker & filter against profile.json
 ```
 

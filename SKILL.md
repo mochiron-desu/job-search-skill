@@ -162,9 +162,39 @@ Supported flags:
 - `--mode`: `fullstack`, `backend`, `ai`, `cloud`, or `custom` (defaults to `default_mode` in profile, or `fullstack`).
 - `--max-min-exp`: Maximum allowed `minimumExperience` (defaults to `years_of_experience + 1.5` from profile, or `4.0`).
 - `--location`: Comma-separated location boost keywords (defaults to `preferred_locations` in profile).
-- `--exclude-applied`: Optional path to `/tmp/naukri_applied.json` (or any JSON with `applyDetails` / list of `jobId`s) to filter out already-applied jobs.
+- `--exclude-applied`: Optional path to `/tmp/naukri_applied.json` or `~/.config/job-search/applied_jobs.json` (or any JSON with `applyDetails` / `applied` / list of `jobId`s) to filter out already-applied jobs.
 - `--exclude-diversity`: Exclude diversity-tagged postings (defaults to `exclude_diversity` in profile, or `false`).
 - `--top`: Number of top results to print (default: `20`).
+- `--export-json`: Optional path to export the top ranked results as JSON (used by `naukri_auto_apply.mjs`).
+
+---
+
+## Step 3.5: Optional Naukri Internal Auto-Apply (High-Confidence Jobs)
+
+Use `scripts/naukri_auto_apply.mjs` to auto-apply **only** to high-confidence Naukri jobs that apply directly on Naukri (`apply_type == "internal_direct"`). It strictly skips external company-site redirects (`external`), walk-ins (`walkin`), and questionnaires (`internal_questionnaire` unless `--allow-questionnaire` is passed), and stops immediately if a login or CAPTCHA screen appears.
+
+Every applied or already-applied job is recorded in `~/.config/job-search/applied_jobs.json` so future runs skip them via `--exclude-applied ~/.config/job-search/applied_jobs.json`.
+
+```bash
+# 1. Export ranked high-confidence candidates
+python3 ~/.gemini/config/skills/job-search/scripts/score_jobs.py \
+  --input /tmp/naukri_recom.json /tmp/naukri_node.json \
+  --exclude-applied /tmp/naukri_applied.json ~/.config/job-search/applied_jobs.json \
+  --top 20 \
+  --export-json /tmp/naukri_ranked.json
+
+# 2. Dry-run first to inspect eligible internal_direct jobs
+node ~/.gemini/config/skills/job-search/scripts/naukri_auto_apply.mjs \
+  --input /tmp/naukri_ranked.json \
+  --min-score 35 \
+  --dry-run
+
+# 3. Auto-apply to high-confidence internal_direct jobs
+node ~/.gemini/config/skills/job-search/scripts/naukri_auto_apply.mjs \
+  --input /tmp/naukri_ranked.json \
+  --min-score 35 \
+  --max-apply 10
+```
 
 ---
 

@@ -110,14 +110,19 @@ def load_excluded_ids(paths: list[str]) -> set[str]:
         data = json.loads(fp.read_text())
         if isinstance(data, list):
             for item in data:
-                if isinstance(item, dict) and item.get("jobId") is not None:
-                    excluded.add(str(item["jobId"]))
+                if isinstance(item, dict):
+                    jid = item.get("jobId") or item.get("id")
+                    if jid is not None:
+                        excluded.add(str(jid))
                 elif item is not None:
                     excluded.add(str(item))
         elif isinstance(data, dict):
             for item in data.get("applyDetails", []):
                 if item.get("jobId") is not None:
                     excluded.add(str(item["jobId"]))
+            for item in data.get("applied", []):
+                if isinstance(item, dict) and (item.get("jobId") or item.get("id")):
+                    excluded.add(str(item.get("jobId") or item.get("id")))
             for item in data.get("excluded_ids", []):
                 excluded.add(str(item))
     return excluded
@@ -127,8 +132,17 @@ def normalize_job(raw, source):
     if source == "naukri":
         ph = {p.get("type"): p.get("label") for p in raw.get("placeholders", [])}
         desc = re.sub(r"<[^>]+>", " ", str(raw.get("jobDescription") or "")).strip()
+        if raw.get("companyApplyJob") or raw.get("applyRedirectUrl") or raw.get("companyApplyUrl"):
+            apply_type = "external"
+        elif raw.get("walkinJob"):
+            apply_type = "walkin"
+        elif raw.get("questionnaireIdPresent"):
+            apply_type = "internal_questionnaire"
+        else:
+            apply_type = "internal_direct"
         return {
             "id": str(raw.get("jobId") or ""),
+            "source": "naukri",
             "title": str(raw.get("title") or ""),
             "company": str(raw.get("companyName") or ""),
             "min_exp": raw.get("minimumExperience"),
@@ -136,6 +150,7 @@ def normalize_job(raw, source):
             "salary": str(ph.get("salary", "")),
             "location": str(ph.get("location", "")),
             "posted": str(raw.get("footerPlaceholderLabel") or ""),
+            "apply_type": apply_type,
             "skills": str(raw.get("tagsAndSkills") or ""),
             "desc": desc,
             "diversity": str(raw.get("diversityTagText") or ""),
@@ -225,6 +240,7 @@ def main():
     parser.add_argument("--exclude-applied", nargs="*", default=[])
     parser.add_argument("--exclude-diversity", action="store_true", default=None)
     parser.add_argument("--top", type=int, default=20)
+    parser.add_argument("--export-json", default=None, help="Optional path to export ranked jobs as JSON")
     args = parser.parse_args()
 
     profile = load_profile(Path(args.profile).expanduser())
@@ -313,9 +329,21 @@ def main():
             scored.append((sc, matched, penalties, job))
 
     scored.sort(key=lambda x: x[0], reverse=True)
+    if args.export_json:
+        exported = [
+            {
+                "score": round(sc, 2),
+                "matched": m,
+                "penalties": p,
+                **job,
+            }
+            for sc, m, p, job in scored[: args.top]
+        ]
+        Path(args.export_json).write_text(json.dumps(exported, indent=2))
     print(f"Matched {len(scored)} jobs (mode={mode}, max_min_exp={max_min_exp}). Top {args.top}:\n")
     for idx, (sc, m, p, job) in enumerate(scored[: args.top], 1):
-        print(f"{idx}. [{sc:.1f}] {job['title']} @ {job['company']} | Exp: {job['exp']} | Sal: {job['salary']} | Loc: {job['location']} | {job['posted']}")
+        apply_tag = f" | Apply: {job['apply_type']}" if job.get("apply_type") else ""
+        print(f"{idx}. [{sc:.1f}] {job['title']} @ {job['company']} | Exp: {job['exp']} | Sal: {job['salary']} | Loc: {job['location']} | {job['posted']}{apply_tag}")
         print(f"   Matched: {m} | Penalties: {p}")
         print(f"   URL: {job['url']}")
         print(f"   Desc: {job['desc'][:200]}")
