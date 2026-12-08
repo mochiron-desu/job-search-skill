@@ -15,6 +15,16 @@ Verify these are installed before running any scripts:
    - Check with: `python3 --version`
 4. **`curl`** (used to check if CDP port `9222` is already listening).
 
+### Windows Skill Installation Notes (Antigravity / Go-based Agents)
+When installing this skill on Windows into `%USERPROFILE%\.gemini\config\skills\job-search`:
+1. **Use a real directory (do NOT use an NTFS Junction or Symlink):** Go's `os.ReadDir` / `DirEntry.IsDir()` returns `false` on Windows `ReparsePoint` directories (`Junction` / `SymbolicLink`), causing the skill scanner to skip `job-search` completely. Clone or copy into a real directory (`Mode: d-----`):
+   ```powershell
+   git clone -c core.autocrlf=false https://github.com/mochiron-desu/job-search-skill.git "$env:USERPROFILE\.gemini\config\skills\job-search"
+   ```
+   *(If maintaining a separate working clone elsewhere on disk, sync changes to `%USERPROFILE%\.gemini\config\skills\job-search` via `git` hooks or file copy rather than a junction.)*
+2. **Keep `LF` (`\n`) line endings in `SKILL.md`:** Windows Git's default `core.autocrlf=true` converts YAML frontmatter to `---\r\n` (`CRLF`), which can prevent skill discovery. Always clone with `-c core.autocrlf=false` (or run `git config core.autocrlf false` and reset the working tree).
+3. **Restart `agy` after installing:** The CLI caches `/skill` slash-command autocomplete entries on startup; restart `agy` so `/job-search` appears in autocomplete.
+
 ---
 
 ## 2. Persistent Chrome CDP Profile Setup
@@ -71,6 +81,22 @@ Start-Process $chrome -ArgumentList @(
 )
 ```
 > **Windows note:** If Chrome is installed in a custom path, point `$chrome` to `chrome.exe`. Use `python` instead of `python3` on Windows if Python is registered as `python.exe` (via `winget install Python.Python.3.12` or python.org).
+>
+> **Important for LLM Agents on Windows (Desktop Sandbox Isolation):** Agent command-execution tools on Windows often run inside an isolated background Win32 desktop sandbox (or a job object that kills child processes when the command exits). Launching `chrome.exe` from *inside* the agent's tool can spawn Chrome off-screen in the hidden sandbox desktop (`MainWindowHandle = 0`)—invisible to the user while still locking port `9222` and `%LOCALAPPDATA%\job-search-chrome`. Instead, write a helper script at `%USERPROFILE%\.config\job-search\launch-cdp.cmd` and ask the **user** to run `& "$env:USERPROFILE\.config\job-search\launch-cdp.cmd"` from their own interactive PowerShell (or `Win + R`):
+> ```bat
+> @echo off
+> if not exist "%LOCALAPPDATA%\job-search-chrome" mkdir "%LOCALAPPDATA%\job-search-chrome"
+> start "" "C:\Program Files\Google\Chrome\Application\chrome.exe" ^
+>   --disable-quic ^
+>   --remote-debugging-port=9222 ^
+>   --user-data-dir="%LOCALAPPDATA%\job-search-chrome" ^
+>   --no-first-run ^
+>   --no-default-browser-check ^
+>   "https://www.naukri.com/mnjuser/recommendedjobs" ^
+>   "https://www.linkedin.com/jobs/" ^
+>   "https://www.instahyre.com/candidate/opportunities/?matching=true"
+> ```
+> Once opened on the user's desktop, the agent's Node scripts can still connect to `http://127.0.0.1:9222/json` over localhost TCP.
 
 **Why these flags matter:**
 - `--remote-debugging-port=9222`: Allows `cdp_fetch.mjs`, `linkedin_fetch.mjs`, and `instahyre_fetch.mjs` to connect over CDP (`http://127.0.0.1:9222/json`).
@@ -168,3 +194,5 @@ If `~/.config/job-search/profile.json` does not exist:
 - **LinkedIn returns `0` jobs**: Usually means LinkedIn is not logged in inside `~/.local/share/job-search-chrome`, or the page is on a login/checkpoint screen. Have the user sign in to LinkedIn in the Chrome window first.
 - **Instahyre returns `401`/`403`**: The user needs to log in to `https://www.instahyre.com` in the Chrome window.
 - **`SyntaxError` / `WebSocket is not defined` in Node**: Node.js is older than v22. Upgrade Node.js to v22+.
+- **`/job-search` does not appear or autocomplete on Windows**: Verify `%USERPROFILE%\.gemini\config\skills\job-search` is a real directory (`Mode: d-----`, **not** an NTFS `Junction` or `SymbolicLink`), `SKILL.md` uses `LF` (`\n`) rather than `CRLF` (`\r\n`), and `agy` has been restarted.
+- **Port `9222` responds (or profile is locked), but no Chrome window is visible on Windows**: Chrome was launched from inside the agent's background Win32 desktop sandbox (`MainWindowHandle = 0`). Stop hidden `chrome.exe` processes matching `job-search-chrome` and ask the user to launch Chrome from their own interactive PowerShell or `Win + R` using `%USERPROFILE%\.config\job-search\launch-cdp.cmd`.
