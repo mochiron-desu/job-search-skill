@@ -164,6 +164,7 @@ def normalize_job(raw, source):
         easy = " [Easy Apply]" if raw.get("easyApply") else ""
         return {
             "id": str(raw.get("id") or ""),
+            "source": "linkedin",
             "title": str(raw.get("title") or ""),
             "company": str(raw.get("company") or ""),
             "min_exp": min_exp,
@@ -171,6 +172,7 @@ def normalize_job(raw, source):
             "salary": "Not disclosed",
             "location": str(raw.get("location") or ""),
             "posted": str(raw.get("posted") or ""),
+            "apply_type": "easy_apply" if raw.get("easyApply") else "external",
             "skills": "",
             "desc": desc,
             "diversity": "",
@@ -200,6 +202,7 @@ def normalize_job(raw, source):
         posted = "Applied" if det.get("applied_on") else (f"via {recruiter_co}" if recruiter_co and recruiter_co.lower() != str(job.get("hiring_company_name") or "").lower() else "")
         return {
             "id": str(job.get("id") or raw.get("id") or ""),
+            "source": "instahyre",
             "title": str(det.get("title") or job.get("title") or job.get("candidate_title") or ""),
             "company": str(det.get("hiring_company_name") or job.get("hiring_company_name") or emp.get("company_name") or ""),
             "min_exp": wmin,
@@ -207,6 +210,7 @@ def normalize_job(raw, source):
             "salary": "Not disclosed",
             "location": loc,
             "posted": posted,
+            "apply_type": "already_applied" if det.get("applied_on") else "internal_direct",
             "skills": kw,
             "desc": " | ".join(desc_parts),
             "diversity": "diversity" if emp.get("show_diversity_employer_icon") else "",

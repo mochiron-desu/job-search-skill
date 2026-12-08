@@ -165,33 +165,36 @@ Supported flags:
 - `--exclude-applied`: Optional path to `/tmp/naukri_applied.json` or `~/.config/job-search/applied_jobs.json` (or any JSON with `applyDetails` / `applied` / list of `jobId`s) to filter out already-applied jobs.
 - `--exclude-diversity`: Exclude diversity-tagged postings (defaults to `exclude_diversity` in profile, or `false`).
 - `--top`: Number of top results to print (default: `20`).
-- `--export-json`: Optional path to export the top ranked results as JSON (used by `naukri_auto_apply.mjs`).
+- `--export-json`: Optional path to export the top ranked results as JSON (used by `auto_apply.mjs`).
 
 ---
 
-## Step 3.5: Optional Naukri Internal Auto-Apply (High-Confidence Jobs)
+## Step 3.5: Optional On-Platform Auto-Apply (Naukri, Instahyre, LinkedIn Easy Apply)
 
-Use `scripts/naukri_auto_apply.mjs` to auto-apply **only** to high-confidence Naukri jobs that apply directly on Naukri (`apply_type == "internal_direct"`). It strictly skips external company-site redirects (`external`), walk-ins (`walkin`), and questionnaires (`internal_questionnaire` unless `--allow-questionnaire` is passed), and stops immediately if a login or CAPTCHA screen appears.
+Use `scripts/auto_apply.mjs` to auto-apply **only** to high-confidence jobs that apply directly on-platform without external redirects:
+- **Naukri:** `internal_direct` jobs (`#apply-button`), skipping `external`, `walkin`, and `internal_questionnaire` (unless `--allow-questionnaire` is passed).
+- **Instahyre:** `internal_direct` jobs (`Apply now`).
+- **LinkedIn:** `easy_apply` jobs (steps through pre-filled Easy Apply modals; stops and flags `needs_manual` if any required field is empty).
 
-Every applied or already-applied job is recorded in `~/.config/job-search/applied_jobs.json` so future runs skip them via `--exclude-applied ~/.config/job-search/applied_jobs.json`.
+Stops immediately if a login or CAPTCHA screen appears. Every applied or already-applied job is recorded in `~/.config/job-search/applied_jobs.json` so future runs skip them via `--exclude-applied ~/.config/job-search/applied_jobs.json`.
 
 ```bash
 # 1. Export ranked high-confidence candidates
 python3 ~/.gemini/config/skills/job-search/scripts/score_jobs.py \
-  --input /tmp/naukri_recom.json /tmp/naukri_node.json \
+  --input /tmp/naukri_recom.json /tmp/instahyre_jobs.json /tmp/linkedin_search.json \
   --exclude-applied /tmp/naukri_applied.json ~/.config/job-search/applied_jobs.json \
   --top 20 \
-  --export-json /tmp/naukri_ranked.json
+  --export-json /tmp/ranked_jobs.json
 
-# 2. Dry-run first to inspect eligible internal_direct jobs
-node ~/.gemini/config/skills/job-search/scripts/naukri_auto_apply.mjs \
-  --input /tmp/naukri_ranked.json \
+# 2. Dry-run first to inspect eligible on-platform jobs
+node ~/.gemini/config/skills/job-search/scripts/auto_apply.mjs \
+  --input /tmp/ranked_jobs.json \
   --min-score 35 \
   --dry-run
 
-# 3. Auto-apply to high-confidence internal_direct jobs
-node ~/.gemini/config/skills/job-search/scripts/naukri_auto_apply.mjs \
-  --input /tmp/naukri_ranked.json \
+# 3. Auto-apply to high-confidence jobs
+node ~/.gemini/config/skills/job-search/scripts/auto_apply.mjs \
+  --input /tmp/ranked_jobs.json \
   --min-score 35 \
   --max-apply 10
 ```
